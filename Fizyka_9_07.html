@@ -93,12 +93,30 @@ function ray(x,y,a,b,c=orange){beams.push([x,y,a,b,c]);seg(x,y,a,b,c);seg(x,y,(x
 function rect(x,y,w,h,c){pic+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="'+c+'"/>'}
 function circle(x,y,r,c='white',s=ink){pic+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+s+'" stroke-width="2"/>'}
 function label(x,y,t,c=ink,size=19){pic+='<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'">'+t+'</text>'}
+let tracks=[],movingLight=!matchMedia('(prefers-reduced-motion: reduce)').matches,light=document.createElement('canvas'),toggle=document.createElement('button')
+light.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
+stage.append(light);$('toolbar').append(toggle)
+function legendLight(){toggle.textContent=movingLight?'Ⅱ Зупинити мітки':'▶ Рух міток';toggle.hidden=flat}
+toggle.onclick=()=>{movingLight=!movingLight;legendLight()}
+let lastTick=0
+function flow(t){
+requestAnimationFrame(flow);if(t-lastTick<34)return;lastTick=t
+let ctx=light.getContext('2d');ctx.resetTransform();ctx.clearRect(0,0,light.width,light.height)
+if(flat||!movingLight||!tracks.length)return
+let r=Math.min(light.width/780,light.height/422);ctx.setTransform(r,0,0,r,light.width/2,light.height/2)
+for(let [[x,y],[u,v],color] of tracks){
+let l=Math.hypot(u-x,v-y)
+for(let i=t*.095%112;i<l;i+=112){
+ctx.beginPath();ctx.arc(x+(u-x)*i/l,y+(v-y)*i/l,5,0,7);ctx.fillStyle='#fff';ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.fill();ctx.stroke()
+}}
+}
+requestAnimationFrame(flow)
 let beams=[],flat=false,handles=[],moving=null
 const board=$('optBoard'),g=board.getContext('2d'),diagram=$('diagram')
 function view(angle){yaw=Math.max(-1,Math.min(1,angle));flat=false;displayOpt()}
 function displayOpt(){
-board.hidden=flat;diagram.hidden=!flat;frontBtn.classList.toggle('on',flat);homeBtn.classList.toggle('on',!flat)
-optHelp.textContent=flat?'Фронтальна схема без перспективи. Змініть покази повзунками або кнопками.':'Рухайте деталі за сині мітки. Потягніть тло для повороту.'
+legendLight();board.hidden=flat;diagram.hidden=!flat;frontBtn.classList.toggle('on',flat);homeBtn.classList.toggle('on',!flat)
+optHelp.textContent=flat?'Фронтальна схема без перспективи. Змініть покази повзунками або кнопками.':'Рухайте деталі за сині мітки. Тло повертає установку. Білі мітки показують напрям світла, швидкість умовна.'
 if(!flat)paintOpt()
 }
 function end(){diagram.innerHTML=pic+'</svg>';displayOpt()}
@@ -107,7 +125,7 @@ function paintOpt(){
 let s=state(),w=stage.clientWidth,h=stage.clientHeight,k=Math.min(w/780,h/422),dpi=Math.min(devicePixelRatio,2)
 if(!k)return
 board.width=w*dpi;board.height=h*dpi
-g.setTransform(k*dpi,0,0,k*dpi,w*dpi/2,h*dpi/2)
+tracks=[];light.width=board.width;light.height=board.height;g.setTransform(k*dpi,0,0,k*dpi,w*dpi/2,h*dpi/2)
 let top=lab<8,ang=top?yaw*.7:0,az=top?0:yaw,el=top?.63:.22,ca=Math.cos(ang),sa=Math.sin(ang),cz=Math.cos(az),sz=Math.sin(az),ce=Math.cos(el),se=Math.sin(el)
 function P(x,y,z=0){x-=360;y-=190;let X=x*ca-y*sa,Y=x*sa+y*ca,Z=z*cz-X*sz;return [X*cz+z*sz,Y*ce-Z*se,Y*se+Z*ce]}
 function shape(pts,fill,stroke,width=1){g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(fill){g.closePath();g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}}
@@ -131,11 +149,11 @@ if(lab===6){
 for(let t=-90;t<=90;t++){let r=t%10?204:185;line([360+r*sin(t),286-r*cos(t)],[360+211*sin(t),286-211*cos(t)],nav,t%10?1:3)}
 plate(360,292,24,590,12,60,'#66849f','#d0effc',0,s.tilt?.43:0)
 for(let x of [92,628])plate(x,294,8,38,45,21,'#1d385b','#547aab')
-if(s.tilt)line([360,286,24],[360+235*sin(s.a),286-155*cos(s.a),24+178*cos(s.a)],green,4)
+if(s.tilt)tracks.push([P(360,286,24),P(360+235*sin(s.a),286-155*cos(s.a),24+178*cos(s.a)),green]);if(s.tilt)line([360,286,24],[360+235*sin(s.a),286-155*cos(s.a),24+178*cos(s.a)],green,4)
 }else{
 ellipse(360,178,0,135,0,null,'#7490ab',2)
 plate(360,252,9,586,148,27,'#52afdc88','#bcf5ff99')
-if(s.show){let A=135*sin(s.a),B=A/1.5,b=y+Math.sqrt(135**2-B**2);line([360-A,y-135*cos(s.a),25],[360,y-135*cos(s.a),25],green);line([360,b,25],[360+B,b,25],green)}
+if(s.show){let A=135*sin(s.a),B=A/1.5,b=y+Math.sqrt(135**2-B**2);line([360-A,y-135*cos(s.a),25],[360,y-135*cos(s.a),25],green);line([360,b,25],[360+B,b,25],green,4);g.save();g.fillStyle='#005d54';g.font='bold italic 21px Arial';g.textAlign='center';for(let [x1,y1,t1] of [[360-A/2,y-135*cos(s.a)-14,'a'],[360+B/2,b+23,'b']]){let [u,v]=P(x1,y1,25);g.fillText(t1,u,v)}g.restore()}
 }
 let r=lab===6?265:135,X=360-r*sin(s.a),Y=y-r*cos(s.a)
 plate(X,Y,9,36,56,30,'#1a3758','#608cb7',rad(-s.a))
@@ -158,6 +176,8 @@ ellipse(646,293,0,19,0,'white',nav,2);ellipse(635,293,0,9,0,blue,nav)
 }else{
 let div=lab===9,X=div?415:65,K=div?5.6:9.6,S=div?X-s.obj*K:X,L=X+(div?s.lens:s.x)*K,E=X+(div?s.screen:60)*K
 for(let i=div?-60:0;i<=(div?44:60);i++)line([X+i*K,330,37],[X+i*K,i%5?337:346,37],nav,1.6)
+g.save();g.font='bold 15px Arial';g.textAlign='center';g.fillStyle=nav
+for(let i=div?-60:0;i<=(div?40:60);i+=10){let [a,b]=P(X+i*K,369,37);g.fillText(i,a,b)}g.restore()
 function stand(x,y){plate(x,322,0,34,16,86,'#183c66','#7496bd');plate(x,(y+314)/2,0,10,314-y,10)}
 stand(S,180);plate(S,180,0,40,9,40,'#1c7769','#84cac0')
 let ht=div?54:42;line([S,180,0],[S,180-ht,0],green,7);ellipse(S,180-ht,0,8,0,'#ffcc3b',orange)
@@ -173,13 +193,13 @@ if(div&&s.removed)line([X,330,37],[X,349,37],orange,5)
 }
 }
 g.save();g.lineCap='round'
-for(let [x,y,a,b,c] of beams){let z=top?24:0;g.shadowColor=c;g.shadowBlur=6;line([x,y,z],[a,b,z],c,4);g.shadowBlur=0;let m=P((x+a)/2,(y+b)/2,z),q=P(a,b,z),t=Math.atan2(q[1]-m[1],q[0]-m[0]);shape([m,...[-.42,.42].map(d=>[m[0]-14*Math.cos(t+d),m[1]-14*Math.sin(t+d)])],c)}
+for(let [x,y,a,b,c] of beams){let z=top?24:0;tracks.push([P(x,y,z),P(a,b,z),c]);g.shadowColor=c;g.shadowBlur=6;line([x,y,z],[a,b,z],c,4);g.shadowBlur=0;let m=P((x+a)/2,(y+b)/2,z),q=P(a,b,z),t=Math.atan2(q[1]-m[1],q[0]-m[0]);shape([m,...[-.42,.42].map(d=>[m[0]-14*Math.cos(t+d),m[1]-14*Math.sin(t+d)])],c)}
 g.restore()
-if(top){let r=lab===6?265:135;handle(360-r*sin(s.a),(lab===6?286:178)-r*cos(s.a),32,0,'↔');handle(360,lab===6?290:250,40,-1,lab===6?'↷':'＋')}
-else if(lab===10){handle(390,293,0,0,'↷');handle(390,293-(s.height-6)*6,0,1,'↷');handle(496,293-(s.height-6)*6,0,2,'↕')}
-else if(lab===8)handle(65+9.6*s.x,180,0,0,'↔')
-else if(s.removed)handle(415-5.6*s.obj,180,0,0,'↔')
-else{handle(415,180,0,-1,'−');handle(415+5.6*s.lens,180,0,0,'↔');handle(415+5.6*s.screen,246,0,1,'↔')}
+if(top){let r=lab===6?265:135;handle(360-r*sin(s.a),(lab===6?286:178)-r*cos(s.a),32,0,'↔');handle(456,lab===6?303:250,40,-1,lab===6?'↷':'＋')}
+else if(lab===10){handle(390+48*cos(s.low),293+48*sin(s.low),0,0,'↷');handle(390-48*cos(s.high),293-(s.height-6)*6-48*sin(s.high),0,1,'↷');handle(496,293-(s.height-6)*6,0,2,'↕')}
+else if(lab===8)handle(65+9.6*s.x,273,0,0,'↔')
+else if(s.removed)handle(415-5.6*s.obj,273,0,0,'↔')
+else{handle(415,270,0,-1,'−');handle(415+5.6*s.lens,273,0,0,'↔');handle(415+5.6*s.screen,246,0,1,'↔')}
 }
 function changeOpt(i,n){let f=controls.querySelectorAll('input')[i];if(!f)return;let old=f.value;f.value=n;if(old!==f.value)f.oninput()}
 board.onpointerdown=e=>{let hit=handles.find(q=>Math.hypot(q.x-e.offsetX,q.y-e.offsetY)<25),i=hit?.i;board.setPointerCapture(e.pointerId);moving={x:e.clientX,y:e.clientY,i,yaw,v:+controls.querySelectorAll('input')[i]?.value}}
